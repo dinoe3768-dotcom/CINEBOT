@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CINÉBOT</title>
+<style>
+*{box-sizing:border-box}
+:root{--page:#101522;--panel:#192235;--header:#202d44;--message:#293952;--text:#fff;--muted:#b8c5d8;--accent:#08a5e8;--user:#087db5;--control:#344761}
+body.light{--page:#edf2f8;--panel:#fff;--header:#e1eaf5;--message:#e5edf7;--text:#172235;--muted:#53657c;--accent:#087db5;--user:#087db5;--control:#d4e0ee}
+body{margin:0;background:var(--page);color:var(--text);font-family:Arial,sans-serif;height:100vh;overflow:hidden}
+button,input,select,textarea{font:inherit}
+button{border:0;border-radius:9px;padding:10px 12px;background:var(--accent);color:white;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+input,select,textarea{background:var(--header);color:var(--text);border:1px solid #8293a8;border-radius:9px;padding:10px;min-width:0}
+.app{display:flex;width:100%;height:100vh}
+.sidebar{width:275px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--control);display:flex;flex-direction:column;padding:12px;gap:10px}
+.brand{font-size:22px;font-weight:bold;letter-spacing:3px;color:#56c8ff;text-align:center;padding:10px}
+.new-chat,.search{width:100%}.new-chat{text-align:left}
+.chat-list{flex:1;overflow-y:auto}.chat-item{display:flex;align-items:center;gap:5px;margin:5px 0}
+.chat-open{flex:1;text-align:left;background:transparent;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-open.active{background:var(--control)}.chat-menu{padding:7px;background:var(--control);color:var(--text)}
+.sidebar-bottom{display:grid;gap:7px}.sidebar-bottom button{background:var(--control);color:var(--text)}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+header{background:var(--header);padding:10px 15px;text-align:center}
+header h1{margin:3px;color:#56c8ff;letter-spacing:3px}header p{margin:4px;color:var(--muted);font-size:13px}
+.topbar{display:flex;align-items:center;gap:8px}.topbar button{background:var(--control);color:var(--text)}
+#status{font-size:12px;color:#56c8ff;margin-top:5px}
+.avatar{width:82px;height:82px;margin:5px auto;border-radius:50%;overflow:hidden;border:3px solid #56c8ff;box-shadow:0 0 18px #087db5;animation:avatarGlow 3s ease-in-out infinite}
+.avatar img{width:100%;height:100%;object-fit:cover;object-position:center 25%;display:block}
+@keyframes avatarGlow{0%,100%{box-shadow:0 0 12px #087db5}50%{box-shadow:0 0 25px #08a5e8}}
+#messages{flex:1;overflow-y:auto;padding:18px;scroll-behavior:smooth}
+.message{max-width:88%;padding:12px 15px;margin:12px 0;border-radius:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.bot{background:var(--message);margin-right:auto}.user{background:var(--user);color:white;margin-left:auto}
+.speak-button{display:block;margin-top:8px;background:var(--control);color:var(--text);font-size:12px}
+.input-area{display:flex;gap:7px;padding:10px;background:var(--header)}#messageInput{flex:1;width:100%}#fileInput{display:none}
+.tools{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:8px;background:var(--header)}
+.tools button{background:var(--control);color:var(--text);font-size:12px}
+.panel{display:none;position:absolute;z-index:5;right:10px;bottom:80px;width:min(420px,95vw);max-height:75vh;overflow:auto;padding:15px;background:var(--panel);border:1px solid var(--control);border-radius:14px;box-shadow:0 8px 30px #0008}
+.panel.open{display:block}.panel h3{color:#56c8ff;margin:12px 0 7px}
+.panel label{display:block;color:var(--muted);font-size:13px;margin:9px 0 5px}
+.panel input,.panel select,.panel textarea{width:100%}.panel textarea{min-height:85px;resize:vertical}
+.panel .note{font-size:12px;color:var(--muted);line-height:1.5}
+.panel-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}.panel-actions button{flex:1}
+.close{background:#a84242}.camera-box{display:none;background:#080d17;padding:8px;text-align:center}
+.camera-box video{width:100%;max-height:180px;object-fit:cover}.camera-box button{margin:4px}
+.companion-active{background:#16834a!important}.mobile-menu{display:none}
+.archived-label{font-size:11px;color:var(--muted);padding:8px 3px 2px}
+#attachmentLabel{font-size:12px;color:var(--muted);padding:4px 10px}
+@media(max-width:700px){.sidebar{position:absolute;z-index:10;left:0;top:0;bottom:0;transform:translateX(-105%);transition:transform .2s;width:min(290px,85vw);box-shadow:5px 0 20px #0006}.sidebar.open{transform:translateX(0)}.mobile-menu{display:inline-block}.message{max-width:94%}header{padding:8px}#messages{padding:12px}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar" id="sidebar">
+ <div class="brand">CINÉBOT</div>
+ <button class="new-chat" onclick="newChat()">[+] Nouveau chat</button>
+ <input class="search" id="searchChats" placeholder="Rechercher une discussion..." oninput="renderChatList()">
+ <div id="chatList" class="chat-list"></div>
+ <div class="sidebar-bottom">
+  <button onclick="exportAllChats()">[Exporter] Les conversations</button>
+  <button onclick="togglePanel('settingsPanel')">[Paramètres]</button>
+  <button onclick="toggleTheme()">Mode jour / nuit</button>
+ </div>
+</aside>
+<main class="main">
+ <header><div class="topbar">
+  <button class="mobile-menu" onclick="toggleSidebar()">Menu</button>
+  <div style="flex:1">
+   <div class="avatar" id="avatar" aria-label="Visage de CINÉBOT">
+    <img src="data:image/jpeg;base64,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" alt="Portrait de CINÉBOT">
+   </div>
+   <h1>CINÉBOT</h1><p>Votre assistant personnel intelligent</p>
+  </div>
+  <button onclick="newChat()">[+]</button>
+ </div><div id="status">En ligne</div></header>
+ <div id="messages"></div><div id="attachmentLabel"></div>
+ <div class="camera-box" id="cameraBox">
+  <video id="cameraVideo" autoplay playsinline muted></video>
+  <div><button onclick="switchCamera()">Changer</button><button onclick="analyzeCamera()">Analyser l'image</button><button onclick="stopCamera()">Arrêter</button></div>
+ </div>
+ <div class="tools">
+  <button id="voiceButton" onclick="toggleVoice()">Voix Gemini</button>
+  <button onclick="toggleListening()">Microphone</button><button onclick="startCamera()">Caméra</button>
+  <button id="companionButton" onclick="toggleCompanion()">Compagnon</button>
+  <button onclick="document.getElementById('fileInput').click()">Fichier</button>
+  <button onclick="togglePanel('settingsPanel')">Réglages</button>
+ </div>
+ <div class="input-area">
+  <input id="messageInput" placeholder="Écrivez votre message..." autocomplete="off">
+  <button id="sendButton" onclick="sendMessage()">Envoyer</button>
+  <button id="stopButton" onclick="stopGeneration()" style="display:none;background:#a84242">Stop</button>
+ </div>
+ <input type="file" id="fileInput" accept="image/*,.txt,.md,.csv" onchange="selectFile(event)">
+</main></div>
+<div class="panel" id="settingsPanel">
+ <div style="display:flex;justify-content:space-between;gap:8px"><h3>[Paramètres]</h3><button class="close" onclick="togglePanel('settingsPanel',false)">Fermer</button></div>
+ <h3>Langue</h3><label for="languageSelect">Langue de conversation</label>
+ <select id="languageSelect" onchange="saveSettings()">
+  <option value="auto">Automatique</option><option value="fr">Français</option><option value="en">English</option>
+  <option value="pidgin">Pidgin English</option><option value="camfranglais">Camfranglais</option>
+  <option value="local">Autres langues camerounaises (selon disponibilité)</option>
+ </select>
+ <p class="note">Vous pouvez aussi mélanger les langues naturellement. La qualité de compréhension dépend des capacités du modèle.</p>
+ <h3>Voix Gemini</h3><label for="genderSelect">Type de voix</label>
+ <select id="genderSelect" onchange="refreshVoiceList()"><option value="all">Toutes les voix</option><option value="female">Voix féminine</option><option value="male">Voix masculine</option></select>
+ <label for="voiceSelect">Choisir une voix Gemini</label><select id="voiceSelect" onchange="saveVoiceChoice()"></select>
+ <p class="note">La voix est générée par Gemini. Le classement féminin/masculin est indicatif.</p>
+ <div class="panel-actions"><button onclick="previewVoice()">Aperçu de la voix</button><button onclick="stopVoice()">Arrêter la voix</button></div>
+ <h3>Mémoire personnelle</h3><p class="note">Cette mémoire est enregistrée localement sur cet appareil et transmise à Gemini avec vos messages. N'y mettez pas de mots de passe ni d'informations sensibles.</p>
+ <label for="memoryInput">Informations que CINÉBOT doit retenir</label>
+ <textarea id="memoryInput" placeholder="Exemple : Mes projets, mes préférences, mes objectifs..."></textarea>
+ <button style="width:100%;margin-top:7px" onclick="saveMemory()">Enregistrer la mémoire</button>
+ <h3>Mode compagnon</h3><p class="note">Le mode compagnon peut proposer une conversation lorsque cette page reste ouverte. Il ne fonctionne pas de façon garantie lorsque le téléphone est verrouillé.</p>
+ <button style="width:100%" onclick="toggleCompanion()">Activer / désactiver</button>
+ <h3>Confidentialité</h3><p class="note">La caméra et le microphone demandent une autorisation du navigateur. Les conversations et préférences de cette version sont stockées dans le navigateur de cet appareil.</p>
+ <button class="close" style="width:100%" onclick="clearAllData()">Effacer toutes les données locales</button>
+</div>
+<script>
+"use strict";
+const API_URL="https://script.google.com/macros/s/AKfycbwW8MfIIfBOhKUdqUccJ1e6wokG2lFgCM_MYG0roViRx0Oy4VdFRshe7wAk9KKn4t1q_w/exec";
+
+const CHAT_KEY="cinebot_chats_v2",OLD_KEY="cinebot_history";
+let chats=[],currentChatId=null,pendingAttachment=null,generationController=null;
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+function currentChat(){return chats.find(c=>c.id===currentChatId)}
+function saveChats(){try{localStorage.setItem(CHAT_KEY,JSON.stringify(chats))}catch(e){alert("Mémoire locale pleine. Exportez certaines discussions.")}}
+function loadChats(){
+ try{const saved=JSON.parse(localStorage.getItem(CHAT_KEY)||"null");if(Array.isArray(saved)){chats=saved.filter(c=>c&&typeof c==="object").map(c=>({id:String(c.id||uid()),title:String(c.title||"Discussion"),updatedAt:Number(c.updatedAt)||Date.now(),archived:Boolean(c.archived),messages:Array.isArray(c.messages)?c.messages.filter(m=>m&&typeof m.text==="string"&&(m.role==="user"||m.role==="assistant")):[]}))}}catch(e){chats=[]}
+ if(!chats.length){let old=[];try{old=JSON.parse(localStorage.getItem(OLD_KEY)||"[]")}catch(e){}const messages=Array.isArray(old)?old.filter(x=>x&&typeof x.text==="string"&&(x.role==="user"||x.role==="assistant")):[];chats=[{id:uid(),title:"Première conversation",updatedAt:Date.now(),archived:false,messages}]}
+ currentChatId=chats[0].id;saveChats()
+}
+function newChat(){const chat={id:uid(),title:"Nouvelle discussion",updatedAt:Date.now(),archived:false,messages:[]};chats.unshift(chat);currentChatId=chat.id;saveChats();renderChatList();renderMessages();closeSidebar();document.getElementById("messageInput").focus()}
+function openChat(id){currentChatId=id;renderChatList();renderMessages();closeSidebar()}
+function renderChatList(){
+ const list=document.getElementById("chatList"),query=document.getElementById("searchChats").value.toLowerCase();list.innerHTML="";
+ const active=chats.filter(c=>!c.archived&&c.title.toLowerCase().includes(query)),archived=chats.filter(c=>c.archived&&c.title.toLowerCase().includes(query));
+ function addGroup(items,label){if(!items.length)return;if(label){const h=document.createElement("div");h.className="archived-label";h.textContent=label;list.appendChild(h)}
+ items.forEach(chat=>{const row=document.createElement("div");row.className="chat-item";const open=document.createElement("button");open.className="chat-open"+(chat.id===currentChatId?" active":"");open.textContent=chat.title;open.title=chat.title;open.onclick=()=>openChat(chat.id);const menu=document.createElement("button");menu.className="chat-menu";menu.textContent="⋯";menu.onclick=()=>chatActions(chat.id);row.append(open,menu);list.appendChild(row)})}
+ addGroup(active,"Discussions");addGroup(archived,"Archives");if(!active.length&&!archived.length)list.textContent="Aucune discussion trouvée."
+}
+function chatActions(id){
+ const chat=chats.find(c=>c.id===id);if(!chat)return;
+ const choice=prompt("Que souhaitez-vous faire ?\n1 = Renommer\n2 = Archiver / désarchiver\n3 = Exporter\n4 = Supprimer");
+ if(choice==="1"){const name=prompt("Nouveau nom :",chat.title);if(name&&name.trim())chat.title=name.trim()}
+ else if(choice==="2")chat.archived=!chat.archived;
+ else if(choice==="3")downloadFile(chat.title+".json",JSON.stringify(chat,null,2),"application/json");
+ else if(choice==="4"){if(!confirm("Supprimer définitivement cette discussion ?"))return;chats=chats.filter(c=>c.id!==id);if(!chats.length)chats=[{id:uid(),title:"Nouvelle discussion",updatedAt:Date.now(),archived:false,messages:[]}];if(currentChatId===id)currentChatId=chats[0].id}
+ saveChats();renderChatList();renderMessages()
+}
+function renderMessages(){const area=document.getElementById("messages");area.innerHTML="";const chat=currentChat();if(!chat||!chat.messages.length){addMessage("Bonjour ! Je suis CINÉBOT, votre assistant personnel intelligent. Comment puis-je vous aider aujourd'hui ?","assistant",false);return}chat.messages.forEach(m=>addMessage(m.text,m.role,m.role==="assistant"));area.scrollTop=area.scrollHeight}
+function addMessage(text,role,withVoice=true){const area=document.getElementById("messages"),div=document.createElement("div");div.className="message "+(role==="user"?"user":"bot");const content=document.createElement("div");content.textContent=text;div.appendChild(content);if(role==="assistant"&&withVoice){const b=document.createElement("button");b.className="speak-button";b.textContent="Écouter";b.onclick=()=>speakText(text);div.appendChild(b)}area.appendChild(div);area.scrollTop=area.scrollHeight;return div}
+function saveCurrentChat(){const chat=currentChat();if(!chat)return;chat.updatedAt=Date.now();if(chat.title==="Nouvelle discussion"&&chat.messages.length){const first=chat.messages.find(m=>m.role==="user");if(first)chat.title=first.text.slice(0,38)+(first.text.length>38?"…":"")}saveChats();renderChatList()}
+function toggleSidebar(){document.getElementById("sidebar").classList.toggle("open")}
+function closeSidebar(){document.getElementById("sidebar").classList.remove("open")}
+function togglePanel(id,force){const p=document.getElementById(id);p.classList.toggle("open",typeof force==="boolean"?force:!p.classList.contains("open"))}
+function toggleTheme(){document.body.classList.toggle("light");localStorage.setItem("cinebot_theme",document.body.classList.contains("light")?"light":"dark")}
+if(localStorage.getItem("cinebot_theme")==="light")document.body.classList.add("light");
+function saveSettings(){localStorage.setItem("cinebot_language",document.getElementById("languageSelect").value)}
+document.getElementById("languageSelect").value=localStorage.getItem("cinebot_language")||"auto";
+document.getElementById("memoryInput").value=localStorage.getItem("cinebot_memory")||"";
+function saveMemory(){localStorage.setItem("cinebot_memory",document.getElementById("memoryInput").value.trim());alert("Mémoire personnelle enregistrée sur cet appareil.")}
+let voiceEnabled=localStorage.getItem("cinebot_voice_enabled")==="true",currentAudio=null,currentAudioUrl=null,voiceController=null;
+const geminiVoices={female:["Kore","Aoede","Leda"],male:["Puck","Charon","Fenrir","Orus"]};
+function updateVoiceButton(){const b=document.getElementById("voiceButton");if(b)b.textContent=voiceEnabled?"Voix Gemini active":"Voix Gemini inactive"}
+function refreshVoiceList(){const select=document.getElementById("voiceSelect"),genderSelect=document.getElementById("genderSelect");if(!select||!genderSelect)return;const gender=genderSelect.value,saved=localStorage.getItem("cinebot_voice_name")||"Kore",voices=gender==="female"?geminiVoices.female:gender==="male"?geminiVoices.male:geminiVoices.female.concat(geminiVoices.male,["Zephyr"]);select.innerHTML="";voices.forEach(name=>{const option=document.createElement("option");option.value=name;option.textContent=name;select.appendChild(option)});select.value=voices.includes(saved)?saved:(gender==="male"?"Puck":"Kore");saveVoiceChoice()}
+function saveVoiceChoice(){const s=document.getElementById("voiceSelect");if(s&&s.value)localStorage.setItem("cinebot_voice_name",s.value)}
+function getGeminiLanguageCode(){return document.getElementById("languageSelect").value==="en"?"en-US":"fr-FR"}
+async function speakText(text){
+ text=String(text||"").trim();if(!text)return;stopVoice();const voice=document.getElementById("voiceSelect").value||"Kore";voiceController=new AbortController();const status=document.getElementById("status");status.textContent="Préparation de la voix Gemini...";
+ try{const response=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify({action:"speak",text,voice,languageCode:getGeminiLanguageCode()}),signal:voiceController.signal});if(!response.ok)throw new Error("Erreur du serveur vocal : "+response.status);let result;try{result=await response.json()}catch(e){throw new Error("Réponse vocale illisible. Vérifiez le déploiement Apps Script.")}if(!result||result.success!==true||!result.audio)throw new Error(result&&result.error?result.error:"Gemini n'a pas renvoyé de fichier audio.");const binary=atob(result.audio),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);const blob=new Blob([bytes],{type:result.mimeType||"audio/wav"});currentAudioUrl=URL.createObjectURL(blob);currentAudio=new Audio(currentAudioUrl);currentAudio.onended=()=>{status.textContent="En ligne";stopVoice()};currentAudio.onerror=()=>{status.textContent="Erreur de lecture audio"};await currentAudio.play();status.textContent="CINÉBOT parle..."}
+ catch(error){if(error.name!=="AbortError"){status.textContent="Voix Gemini indisponible";alert("Impossible de lire la voix Gemini : "+error.message)}}
+}
+function previewVoice(){speakText("Bonjour ! Je suis CINÉBOT, votre assistant personnel. Voici un aperçu de ma voix.")}
+function stopVoice(){if(voiceController){voiceController.abort();voiceController=null}if(currentAudio){currentAudio.pause();currentAudio.removeAttribute("src");currentAudio.load();currentAudio=null}if(currentAudioUrl){URL.revokeObjectURL(currentAudioUrl);currentAudioUrl=null}}
+function toggleVoice(){voiceEnabled=!voiceEnabled;localStorage.setItem("cinebot_voice_enabled",String(voiceEnabled));updateVoiceButton();if(!voiceEnabled)stopVoice()}
+refreshVoiceList();updateVoiceButton();
+let recognition=null,listening=false;const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(SpeechRecognition){recognition=new SpeechRecognition();recognition.continuous=false;recognition.interimResults=false;recognition.lang="fr-FR";recognition.onresult=e=>{document.getElementById("messageInput").value=e.results[0][0].transcript;listening=false;sendMessage()};recognition.onend=()=>{listening=false;document.getElementById("status").textContent="En ligne"};recognition.onerror=()=>{listening=false;document.getElementById("status").textContent="Micro indisponible"}}
+function toggleListening(){if(!recognition){alert("La reconnaissance vocale n'est pas prise en charge par ce navigateur.");return}if(listening){recognition.stop();listening=false;return}try{recognition.lang=document.getElementById("languageSelect").value==="en"?"en-US":"fr-FR";recognition.start();listening=true;document.getElementById("status").textContent="Je vous écoute..."}catch(e){alert("Le microphone est déjà utilisé ou indisponible.")}}
+function selectFile(event){const file=event.target.files[0];if(!file)return;const label=document.getElementById("attachmentLabel");if(file.size>6*1024*1024){alert("Fichier trop volumineux. Maximum conseillé : 6 Mo.");event.target.value="";return}
+ if(file.type.startsWith("image/")){const reader=new FileReader();reader.onload=()=>{pendingAttachment={kind:"image",mimeType:file.type,data:reader.result.split(",")[1],name:file.name};label.textContent="Image prête : "+file.name};reader.readAsDataURL(file)}
+ else if(/\.(txt|md|csv)$/i.test(file.name)||file.type.startsWith("text/")){const reader=new FileReader();reader.onload=()=>{pendingAttachment={kind:"text",name:file.name,text:String(reader.result).slice(0,50000)};label.textContent="Texte prêt : "+file.name};reader.readAsText(file)}
+ else alert("Cette version accepte les images et les fichiers texte TXT, MD et CSV. PDF, Word et audio seront ajoutés dans une prochaine intégration.");event.target.value=""}
+let cameraStream=null,cameraFacing="user";
+async function startCamera(){if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){alert("Caméra indisponible. Utilisez une page HTTPS et un navigateur compatible.");return}stopCamera();try{cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:cameraFacing},audio:false});document.getElementById("cameraVideo").srcObject=cameraStream;document.getElementById("cameraBox").style.display="block";document.getElementById("status").textContent="Caméra active"}catch(e){alert("Impossible d'activer la caméra. Vérifiez les autorisations.")}}
+function stopCamera(){if(cameraStream)cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null;document.getElementById("cameraVideo").srcObject=null;document.getElementById("cameraBox").style.display="none";document.getElementById("status").textContent="En ligne"}
+async function switchCamera(){cameraFacing=cameraFacing==="user"?"environment":"user";if(cameraStream)await startCamera()}
+function analyzeCamera(){const video=document.getElementById("cameraVideo");if(!cameraStream||!video.videoWidth){alert("Activez d'abord la caméra.");return}const canvas=document.createElement("canvas");canvas.width=video.videoWidth;canvas.height=video.videoHeight;canvas.getContext("2d").drawImage(video,0,0);const data=canvas.toDataURL("image/jpeg",.8).split(",")[1];pendingAttachment={kind:"image",mimeType:"image/jpeg",data,name:"Capture caméra"};document.getElementById("attachmentLabel").textContent="Capture caméra prête à analyser";document.getElementById("messageInput").value="Décrivez et analysez cette image."}
+let companionEnabled=localStorage.getItem("cinebot_companion")==="true",companionTimer=null;
+const companionQuestions=["Alors, comment avance votre journée ? Vous ne m'avez pas oublié au moins ?","Petite pause ? Vous souhaitez discuter un peu ?","Avez-vous une nouvelle idée pour vos projets ?","Dites-moi, qu'allons-nous construire aujourd'hui ?"];
+function updateCompanionButton(){const b=document.getElementById("companionButton");b.classList.toggle("companion-active",companionEnabled);b.textContent=companionEnabled?"Compagnon activé":"Compagnon"}
+function toggleCompanion(){companionEnabled=!companionEnabled;localStorage.setItem("cinebot_companion",String(companionEnabled));updateCompanionButton();if(companionEnabled){startCompanion();addAssistantMessage("Mode compagnon activé ! Je pourrai vous proposer une discussion de temps en temps tant que cette page reste ouverte.")}else{stopCompanion();addAssistantMessage("D'accord, je vous laisse tranquille. Vous pouvez me rappeler quand vous le souhaitez.")}}
+function addAssistantMessage(text){const chat=currentChat();if(!chat)return;chat.messages.push({role:"assistant",text});saveCurrentChat();renderMessages();if(voiceEnabled)speakText(text)}
+function startCompanion(){stopCompanion();companionTimer=setInterval(()=>{if(!companionEnabled||document.hidden||generationController)return;const chat=currentChat();if(!chat)return;const last=chat.messages[chat.messages.length-1];if(last&&last.role==="user")return;const q=companionQuestions[Math.floor(Math.random()*companionQuestions.length)];addAssistantMessage(q)},600000)}
+function stopCompanion(){if(companionTimer)clearInterval(companionTimer);companionTimer=null}
+updateCompanionButton();if(companionEnabled)startCompanion();
+async function sendMessage(){
+ const input=document.getElementById("messageInput"),button=document.getElementById("sendButton");let message=input.value.trim();if(!message&&!pendingAttachment)return;if(generationController)return;
+ if(pendingAttachment?.kind==="text")message+=(message?"\n\n":"")+"Contenu du fichier "+pendingAttachment.name+":\n"+pendingAttachment.text;
+ if(!message)message="Analysez le fichier joint et expliquez-moi ce qu'il contient.";
+ const chat=currentChat();if(!chat)return;const attachment=pendingAttachment?.kind==="image"?pendingAttachment:null;
+ chat.messages.push({role:"user",text:message});saveCurrentChat();input.value="";pendingAttachment=null;document.getElementById("attachmentLabel").textContent="";renderMessages();
+ button.disabled=true;document.getElementById("stopButton").style.display="inline-block";document.getElementById("status").textContent="CINÉBOT réfléchit...";generationController=new AbortController();
+ const placeholder=addMessage("Je réfléchis...","assistant",false);
+ const previousHistory=chat.messages.slice(0,-1).slice(-30).map(m=>({role:m.role,text:m.text}));
+ const payload={message,history:previousHistory,memory:localStorage.getItem("cinebot_memory")||"",language:document.getElementById("languageSelect").value,attachment:attachment?{mimeType:attachment.mimeType,data:attachment.data}:null};
+ try{const response=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify(payload),signal:generationController.signal});if(!response.ok)throw new Error("Erreur serveur : "+response.status);let result;try{result=await response.json()}catch(e){throw new Error("Réponse du serveur illisible. Vérifiez le déploiement Apps Script.")}if(!result||result.success!==true||result.error)throw new Error(result&&result.error?result.error:"Le serveur n'a pas confirmé la réussite de la demande.");const reply=String(result.reply||"").trim();if(!reply)throw new Error("Gemini n'a pas renvoyé de texte.");chat.messages.push({role:"assistant",text:reply});saveCurrentChat();renderMessages();if(voiceEnabled)speakText(reply);document.getElementById("status").textContent="En ligne"}
+ catch(error){if(error.name==="AbortError"){document.getElementById("status").textContent="Réponse arrêtée";placeholder.textContent="Réponse arrêtée."}else{placeholder.textContent="Erreur : "+error.message;document.getElementById("status").textContent="Problème de connexion"}}
+ finally{generationController=null;button.disabled=false;document.getElementById("stopButton").style.display="none";if(chat.id===currentChatId)document.getElementById("messages").scrollTop=document.getElementById("messages").scrollHeight}
+}
+function stopGeneration(){if(generationController)generationController.abort()}
+document.getElementById("messageInput").addEventListener("keydown",e=>{if(e.key==="Enter")sendMessage()});
+function downloadFile(name,content,type){const blob=new Blob([content],{type}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+function exportCurrentChat(){const chat=currentChat();if(chat)downloadFile("cinebot-conversation.json",JSON.stringify(chat,null,2),"application/json")}
+function exportAllChats(){downloadFile("cinebot-historique.json",JSON.stringify(chats,null,2),"application/json")}
+function clearAllData(){if(!confirm("Effacer toutes les conversations, la mémoire et les réglages enregistrés sur cet appareil ?"))return;localStorage.removeItem(CHAT_KEY);localStorage.removeItem(OLD_KEY);localStorage.removeItem("cinebot_memory");chats=[{id:uid(),title:"Nouvelle discussion",updatedAt:Date.now(),archived:false,messages:[]}];currentChatId=chats[0].id;document.getElementById("memoryInput").value="";saveChats();renderChatList();renderMessages()}
+loadChats();renderChatList();renderMessages();
+window.addEventListener("beforeunload",()=>{stopCamera();stopCompanion();stopVoice();if(recognition&&listening)recognition.stop()});
+</script>
+</body>
+</html>
